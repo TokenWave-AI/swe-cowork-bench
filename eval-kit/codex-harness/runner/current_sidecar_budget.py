@@ -287,8 +287,12 @@ def prepare_mounts(engine, state, entry, mounts, budget):
     require(len(adapters) <= 1, 'Duplicate colleague adapter mount')
     native = False
     if adapters:
-        adapter, _ = source_binding(engine, entry, adapters[0][0])
-        native = inspect_adapter(adapter, budget)['budget_mode'] == 'native-environment-helper'
+        # Read-only classification. The adapter may be a frozen task file or a run-private
+        # copy from colleague_adapter_mounts (raised timeout bound), so it is not required to
+        # be frozen-bound here; apply() re-inspects the mounted adapter and rejects a library
+        # whose effective budget disagrees with the mode chosen here.
+        adapter = canonical_regular(adapters[0][0])
+        native = inspect_adapter(adapter.read_bytes(), budget)['budget_mode'] == 'native-environment-helper'
     for index, item in enumerate(mounts):
         require(isinstance(item, (tuple, list)) and len(item) == 3, 'Unknown runtime mount shape')
         source, destination, readonly = item
