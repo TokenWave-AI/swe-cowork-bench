@@ -6,7 +6,7 @@ import threading
 from urllib.parse import urlsplit
 
 from claude_goal import save
-from preflight_binding import expected_tool_names
+from preflight_binding import expected_tool_names, wire_model
 
 
 def upstream_target(base_url, route):
@@ -31,7 +31,7 @@ def check_payload(payload, config, route, *, row, condition):
             'thinking': payload.get('thinking'), 'max_tokens': payload.get('max_tokens'),
             'tools': tools, 'stream': payload.get('stream'),
             'rejected_host_tool_exposure': not names_ok,
-            'contract_valid': bool(names_ok and payload.get('model') == config['model']
+            'contract_valid': bool(names_ok and payload.get('model') == wire_model(config['model'])
                                    and (count or (payload.get('output_config') or {}).get('effort') == config['effort']))}
 
 

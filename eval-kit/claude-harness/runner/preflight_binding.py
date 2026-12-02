@@ -85,11 +85,16 @@ def fingerprint(config):
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
+def wire_model(name):
+    """Model name Claude Code sends upstream: it strips a trailing [1m] context selector."""
+    return name[:-len('[1m]')] if isinstance(name, str) and name.endswith('[1m]') else name
+
+
 def outbound_report(records, config):
     responses = [r for r in records if str(r.get('path', '')).split('?', 1)[0].endswith('/messages')]
     return {'record_count': len(records), 'responses_count': len(responses),
             'requested_model': config['model'], 'requested_effort': config['effort'],
-            'all_models_match': bool(responses) and all(r.get('model') == config['model'] for r in responses),
+            'all_models_match': bool(responses) and all(r.get('model') == wire_model(config['model']) for r in responses),
             'all_efforts_match': bool(responses) and all((r.get('output_config') or {}).get('effort') == config['effort'] for r in responses),
             'any_successful_http': any(200 <= r.get('http_status', 0) < 300 for r in responses),
             'host_tools_exposed': any(r.get('rejected_host_tool_exposure') for r in records)}
