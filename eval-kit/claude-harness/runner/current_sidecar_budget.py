@@ -288,6 +288,16 @@ def prepare_mounts(engine, state, entry, mounts, budget):
     mounts = list(mounts)
     candidates = []
     targets = set()
+    # A native adapter reads the budget from the environment, and apply() leaves the
+    # libraries unmodified in that mode. Decide it here too: the row's image may
+    # hash-check the mounted libraries at startup (row 087's runtime_lineage).
+    adapters = [item for item in mounts
+                if isinstance(item, (tuple, list)) and len(item) == 3 and str(item[1]) == ADAPTER]
+    require(len(adapters) <= 1, 'Duplicate colleague adapter mount')
+    native = False
+    if adapters:
+        adapter, _ = source_binding(engine, entry, adapters[0][0])
+        native = inspect_adapter(adapter, budget)['budget_mode'] == 'native-environment-helper'
     for index, item in enumerate(mounts):
         require(isinstance(item, (tuple, list)) and len(item) == 3, 'Unknown runtime mount shape')
         source, destination, readonly = item
@@ -303,11 +313,12 @@ def prepare_mounts(engine, state, entry, mounts, budget):
         targets.add(destination)
         raw, binding = source_binding(engine, entry, source)
         if destination == SEMANTIC:
-            transformed, change = patch_semantic(raw, budget)
+            transformed, change = patch_semantic(raw, budget, native=native)
         else:
             tree = parsed(raw, destination)
-            native = native_call(payload_budget(function(tree, 'request_model_json'))) and native_import(tree)
-            transformed, change = patch_notification(raw, budget, native=native)
+            helper = native_call(payload_budget(function(tree, 'request_model_json'))) and native_import(tree)
+            require(helper or not native, 'Native adapter with a non-native notification budget')
+            transformed, change = patch_notification(raw, budget, native=helper)
         candidates.append((index, destination, raw, transformed, binding, change))
     if not candidates:
         return mounts, {}
