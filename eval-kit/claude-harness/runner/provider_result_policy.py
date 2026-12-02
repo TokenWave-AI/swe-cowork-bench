@@ -15,3 +15,12 @@ def classify_native(native):
     if type(native.get('api_error_status')) is int and native['api_error_status'] in (401, 403):
         return 'provider_authentication_rejection'
     return None
+
+
+def transient_provider_status(final):
+    """A structured 429/5xx from the native CLI is a transport failure even if the
+    surrounding text (goal, model output) happens to contain 401/403."""
+    native = final.get('error') if isinstance(final, dict) else None
+    return (isinstance(native, dict) and native.get('type') == 'result'
+            and type(native.get('api_error_status')) is int
+            and native['api_error_status'] in (429, 500, 502, 503, 504, 529))
